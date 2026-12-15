@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>BMW M – 3D scroll concept</title>
+<meta name="claude:search" content="A scroll-driven BMW M showcase with a real-time 3D BMW: 360-degree scroll-controlled orbit, camera dives into the headlights and spinning wheels, studio reflections, a spec band, colour wipe, giant wordmark and a cinematic finale. Five models: M2, M3, M4, M5 and XM. Unofficial fan portfolio piece.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+@font-face{font-family:'Archivo';font-style:normal;font-weight:100 900;font-stretch:62% 125%;font-display:swap;src:url('assets/fonts/archivo-latin.woff2') format('woff2')}
+</style>
+<script type="importmap">
+{"imports":{"three":"./assets/vendor/three.module.js"}}
+</script>
+<style>
+:root{--paper:#0a0d12;--ink:#eef1f5;--blue:#1c69d4;--bt:#fff;--smoke:#07090d;--glow:#1c69d4;
+ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;margin:0}
+body{background:var(--paper);color:var(--ink);font-family:"Archivo","Arial Narrow",Arial,sans-serif;font-stretch:110%}
+.track{height:820vh;position:relative}
+.stage{position:sticky;top:env(safe-area-inset-top,0px);height:100vh;overflow:hidden;
+ background:radial-gradient(circle at 50% 42%,rgba(28,105,212,.16) 0,transparent 46%),radial-gradient(circle at 82% 12%,rgba(28,105,212,.08) 0,transparent 42%),linear-gradient(180deg,#0e131c 0%,#0a0d12 62%,#07090d 100%)}
+.stage:before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.35;
+ background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);
+ background-size:72px 72px;mask-image:radial-gradient(circle at 50% 50%,#000 10%,transparent 78%);-webkit-mask-image:radial-gradient(circle at 50% 50%,#000 10%,transparent 78%)}
+header{position:absolute;inset:0 0 auto 0;display:flex;justify-content:space-between;align-items:center;padding:20px 5vw;z-index:20;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink);transition:color .4s}
+header.dk,.eye.dk{color:#fff}
+header .brand{display:flex;align-items:center;gap:9px}
+header .roundel{width:26px;height:26px;display:block;border-radius:50%;object-fit:cover}
+header nav{display:flex;gap:26px}
+header a{color:inherit;text-decoration:none;opacity:.75}header a:hover{opacity:1}header .btn{border:1.5px solid currentColor;padding:7px 15px;border-radius:20px;opacity:1;font-weight:700}
+/* real-time 3D */
+#three{position:absolute;inset:0;z-index:5;pointer-events:none;will-change:opacity}
+#scene{width:100%;height:100%;display:block}
+/* blueprint overlay for the opening beat */
+.band{position:absolute;left:0;right:0;bottom:14vh;height:18vh;background:var(--blue);color:var(--bt);z-index:3;display:flex;align-items:center;overflow:hidden;will-change:transform}
+.band div{white-space:nowrap;font-weight:900;font-stretch:125%;font-size:clamp(26px,6vw,80px);letter-spacing:-.01em;padding-left:4vw}
+.band i{font-style:normal;opacity:.6;margin:0 .5em}
+.wipe{position:absolute;top:0;bottom:0;width:100%;left:0;background:var(--blue);z-index:8;transform:translateX(-101%)}
+.big{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:10;opacity:0;pointer-events:none;text-align:center;padding:0 5vw}
+.big .mark{font-weight:900;font-stretch:125%;font-size:clamp(58px,17vw,240px);line-height:.82;letter-spacing:-.05em;color:var(--blue)}
+.big b{font-weight:900;font-stretch:125%;font-size:clamp(38px,8vw,110px);line-height:.9;margin-top:2.5vh;letter-spacing:-.03em}
+.big span{font-size:clamp(14px,2.2vw,24px);font-weight:700;margin-top:1.4vh;opacity:.75}
+.finale{position:absolute;inset:0;z-index:12;background:var(--smoke);opacity:0;pointer-events:none;overflow:hidden}
+.finalevideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55;filter:saturate(.8) brightness(.62)}
+.finale .veil{position:absolute;inset:0;background:linear-gradient(rgba(10,12,15,.45),rgba(10,12,15,.75))}
+.finalecontent{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;color:#fff;padding:0 6vw}
+.finalecontent .logo{width:clamp(90px,14vw,180px);height:clamp(90px,14vw,180px);margin-bottom:3vh;filter:drop-shadow(0 12px 34px rgba(0,0,0,.6));will-change:transform}
+.finalecontent .logo img{width:100%;height:100%;display:block;border-radius:50%;object-fit:cover}
+.finalecontent h2{font-size:clamp(30px,6vw,78px);font-weight:900;font-stretch:125%;line-height:.95;max-width:16ch}
+.finalecontent p{margin-top:2.4vh;font-size:clamp(13px,1.8vw,19px);max-width:44ch;line-height:1.45;font-weight:500;opacity:.85}
+.hint{position:absolute;left:5vw;bottom:9vh;font-size:13px;font-weight:600;z-index:4}
+.legal{position:absolute;right:5vw;bottom:1.4vh;font-size:11px;opacity:.55;z-index:30;color:var(--ink);text-align:right;max-width:62vw}
+.legal.dk{color:#fff}
+.ctl{position:absolute;left:0;right:0;bottom:calc(2.6vh + 18px);z-index:40;display:flex;gap:8px;padding:0 5vw;overflow-x:auto;transition:opacity .3s}
+.ctl.off{opacity:0;pointer-events:none}
+.ctl button{font:600 13px "Archivo",sans-serif;font-stretch:110%;padding:8px 14px;border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);border-radius:2px;cursor:pointer;white-space:nowrap}
+.ctl button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.ctl button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.ctl .sp{flex:1;min-width:8px}
+.eye{position:absolute;top:56px;left:5vw;z-index:20;font-weight:800;font-stretch:125%;font-size:clamp(18px,2.4vw,28px);color:var(--ink);transition:color .4s}
+#loading{position:absolute;inset:0;z-index:15;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;pointer-events:none;transition:opacity .5s}
+#loading.gone{opacity:0}
+/* opening roundel: appears before the car, then flies into the header */
+.intro-logo{position:absolute;left:50%;top:42%;z-index:9;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:18px;opacity:0;will-change:transform,opacity}
+.intro-logo img{width:clamp(110px,20vw,230px);height:clamp(110px,20vw,230px);display:block;border-radius:50%;object-fit:cover;filter:drop-shadow(0 14px 40px rgba(0,0,0,.55))}
+.intro-logo span{font-size:clamp(18px,3vw,34px);font-weight:900;font-stretch:125%;letter-spacing:.22em;color:#fff}
+/* BMW cars gallery */
+.gallery{background:var(--smoke);color:#fff;padding:9vh 5vw 8vh}
+.gkicker{font-size:12px;letter-spacing:.18em;text-transform:uppercase;opacity:.6;font-weight:700}
+.gallery h2{font-size:clamp(32px,5vw,68px);font-weight:900;font-stretch:125%;line-height:1;margin:1.4vh 0}
+.gallery .intro{opacity:.72;max-width:58ch;font-size:clamp(13px,1.6vw,17px);line-height:1.5}
+.gcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin-top:5vh}
+.gcard{background:#1d2127;border:1px solid rgba(255,255,255,.1);border-radius:4px;padding:18px;cursor:pointer;transition:transform .25s,border-color .25s}
+.gcard:hover{transform:translateY(-6px);border-color:var(--blue)}
+.gcard img{width:100%;height:140px;object-fit:contain;background:#f1f1ee;border-radius:2px}
+.gcard h3{font-size:26px;font-weight:900;font-stretch:125%;margin-top:14px}
+.gcard .spec{font-size:12px;opacity:.72;margin-top:6px;line-height:1.5}
+.gcard .go{display:inline-block;margin-top:14px;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;border-bottom:1px solid currentColor;padding-bottom:3px}
+.gfoot{margin-top:4vh;font-size:12px;opacity:.55;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="track" id="track">
+<div class="stage" id="stage">
+  <header id="header"><div class="brand"><img class="roundel" src="assets/bmw-roundel.png" alt="BMW logo"><span>BMW M</span></div><nav><a href="#track">Models</a><a href="#track">Performance</a><a href="#track">Specs</a><a href="#track">Design</a></nav><span class="btn">Reserve</span></header>
+
+  <div class="eye" id="eye"></div>
+  <div class="intro-logo" id="introLogo">
+    <img src="assets/bmw-roundel.png" alt="BMW logo">
+    <span>BMW M</span>
+  </div>
+  <div id="loading">Loading 3D…</div>
+
+  <div id="three"><canvas id="scene"></canvas></div>
+
+  <div class="band" id="band"><div id="bandtxt"></div></div>
+  <div class="wipe" id="wipe"></div>
+  <div class="big" id="big"><div class="mark" id="bigmark">BMW M</div><b id="bignum"></b><span id="bigsub"></span></div>
+  <div class="finale" id="finale">
+    <video class="finalevideo" id="finalevideo" muted loop playsinline preload="none"></video>
+    <div class="veil"></div>
+    <div class="finalecontent"><div class="logo" id="flogo"><img src="assets/bmw-roundel.png" alt="BMW logo"></div><h2 id="endtag"></h2><p>Reserve a drive and feel how it turns in.</p></div>
+  </div>
+  <div class="hint" id="hint">Scroll to rotate</div>
+  <div class="ctl" id="ctl"></div>
+  <div class="legal" id="legal">Unofficial fan portfolio piece. BMW and M are trademarks of BMW AG. 3D model: Outlaw Games™, CC BY-NC 4.0. Figures from public sources; verify before publishing.</div>
+</div>
+</div>
+
+<section class="gallery" id="gallery">
+  <span class="gkicker">The range · five BMW M cars</span>
+  <h2>Machines, not drawings.</h2>
+  <p class="intro">Pick a car to load it into the 3D scroll experience above. Each one is built from the real M8 model and finished in its own colour.</p>
+  <div class="gcards" id="gcards"></div>
+  <p class="gfoot">3D model: 2020 BMW M8 by Outlaw Games™, CC BY-NC 4.0. Car images derived from Pixabay footage. Unofficial fan portfolio piece — BMW and M are trademarks of BMW AG.</p>
+</section>
+
+<script>
+(function(){
+var track=document.getElementById('track'),$=function(i){return document.getElementById(i)};
+var three=$('three'),fv=$('finalevideo'),band=$('band'),bt=$('bandtxt'),wipe=$('wipe'),big=$('big'),finale=$('finale'),hint=$('hint'),legal=$('legal'),load=$('loading');
+function seg(p,a,b){return Math.min(1,Math.max(0,(p-a)/(b-a)))}
+function ease(t){return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2}
+function progress(){var max=track.offsetHeight-window.innerHeight;return Math.min(1,Math.max(0,(-track.getBoundingClientRect().top)/max))}
+var finalePlaying=false;
+function play(v){var pr=v.play();if(pr&&pr['catch'])pr['catch'](function(){})}
+// self-contained sound: engine tone + scroll whoosh, generated with Web Audio
+var AC=null,master=null,engGain=null,engFilter=null,engines=[],soundOn=false,lastP=0,whooshed=false;
+function initAudio(){
+ if(AC)return;
+ AC=new (window.AudioContext||window.webkitAudioContext)();
+ master=AC.createGain();master.gain.value=0;master.connect(AC.destination);
+ engGain=AC.createGain();engGain.gain.value=.04;
+ engFilter=AC.createBiquadFilter();engFilter.type='lowpass';engFilter.frequency.value=380;
+ engGain.connect(engFilter);engFilter.connect(master);
+ [55,82.5,110].forEach(function(f,i){
+  var o=AC.createOscillator();o.type=i===1?'sawtooth':'square';o.frequency.value=f;
+  var g=AC.createGain();g.gain.value=i===2?.25:.5;o.connect(g);g.connect(engGain);o.start();engines.push(o);
+ });
+}
+function setSound(on){
+ initAudio();if(AC.state==='suspended')AC.resume();
+ soundOn=on;master.gain.setTargetAtTime(on?.5:0,AC.currentTime,.18);
+}
+function rev(){if(!soundOn||!AC)return;var now=AC.currentTime;engines.forEach(function(o){var f=o.frequency.value;o.frequency.setTargetAtTime(f*1.9,now,.04);o.frequency.setTargetAtTime(f,now,.55)})}
+function whoosh(){
+ if(!soundOn||!AC)return;
+ var len=Math.floor(AC.sampleRate*.8),buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
+ for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2);
+ var s=AC.createBufferSource();s.buffer=buf;
+ var f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=1100;f.Q.value=.6;
+ var g=AC.createGain();g.gain.value=.35;
+ s.connect(f);f.connect(g);g.connect(master);s.start();
+}
+function audioFrame(p){
+ if(!AC||!soundOn)return;
+ var vel=Math.abs(p-lastP);lastP=p;
+ var now=AC.currentTime;
+ engGain.gain.setTargetAtTime(.04+Math.min(.2,vel*14),now,.1);
+ engFilter.frequency.setTargetAtTime(320+vel*9000,now,.1);
+ engines[0].frequency.setTargetAtTime(48+p*54,now,.25);
+ engines[1].frequency.setTargetAtTime(72+p*81,now,.25);
+ engines[2].frequency.setTargetAtTime(96+p*108,now,.25);
+ if(p>.70&&!whooshed){whoosh();whooshed=true}
+ if(p<.64)whooshed=false;
+}
+function render(){
+  var p=progress();
+  audioFrame(p);
+  hint.style.opacity=1-seg(p,0,.04);
+  // the roundel opens the film, then flies into the header
+  var il=$('introLogo'),appear=1,move=ease(seg(p,.07,.17));
+  if(il){
+    var drift=Math.sin(Date.now()/1100)*3;
+    il.style.opacity=appear*(1-move);
+    il.style.transform='translate(-50%,-50%) translate('+(-45*move)+'vw,'+(-39*move+drift)+'vh) scale('+(.72+appear*.28-move*.85)+') rotate('+(move*150+drift*2)+'deg)';
+  }
+  // the car assembles after the logo has taken its place
+  three.style.opacity=seg(p,.10,.18)*(1-seg(p,.84,.90));
+  // stat band
+  var b=ease(seg(p,.16,.28));
+  band.style.transform='translateY('+(100-b*100)*1.5+'%)';
+  bt.style.transform='translateX('+(-p*1500)+'px)';
+  band.style.opacity=1-seg(p,.40,.46);
+  // wipe
+  wipe.style.transform='translateX('+(-101+ease(seg(p,.70,.82))*202)+'%)';
+  // giant wordmark
+  var bg=seg(p,.82,.90);
+  big.style.opacity=bg*(1-seg(p,.94,.98));
+  big.style.transform='scale('+(1.18-bg*.18)+')';
+  // finale
+  var fin=seg(p,.90,.99);
+  finale.style.opacity=fin;
+  if(fin>.05&&!finalePlaying){finalePlaying=true;play(fv)}
+  legal.className='legal'+(fin>.3?' dk':'');
+  var dark=fin>.45;
+  $('header').classList.toggle('dk',dark);eye.classList.toggle('dk',dark);
+  var fl=$('flogo'),fp=seg(p,.90,1),wob=Math.sin(Date.now()/850)*5;
+  if(fl)fl.style.transform='translateY('+(34-fp*74+wob)+'vh) rotate('+(fp*210+wob*3)+'deg) scale('+(.55+fp*.8)+')';
+}
+window.__pageRender=render;
+var tick=false;
+function on(){if(!tick){tick=true;requestAnimationFrame(function(){tick=false;render()})}}
+window.addEventListener('scroll',on,{passive:true});window.addEventListener('resize',on);
+var MODELS=[
+{n:'M2',acc:'#0a7fd8',bt:'#fff',hp:'473',z:'3.9 s',sub:'hp · 0–60 mph 3.9 s',tag:'Short wheelbase. Sharp answers.',len:'4,580 mm',wb:'2,747 mm',x0:70,x1:726,w:[205,595],r:46,
+ body:'M70 195 L70 170 Q70 154 98 150 L200 130 Q250 76 330 68 L490 68 Q560 72 600 124 L700 142 Q726 150 726 172 L726 195 Z',win:'M262 126 Q295 90 340 84 L482 84 Q530 88 566 126 Z M410 84 L410 126',sh:'M640 150 L710 156 M80 158 L130 152',hero:'assets/videos/m2.mp4'},
+{n:'M3',acc:'#12936b',bt:'#fff',hp:'503',z:'3.4 s',sub:'hp · 0–60 mph 3.4 s',tag:'Four doors. No excuses.',len:'4,794 mm',wb:'2,857 mm',x0:30,x1:776,w:[185,630],r:48,
+ body:'M30 195 L30 170 Q30 154 62 150 L180 130 Q240 74 330 66 L520 66 Q620 70 668 126 L752 144 Q776 152 776 172 L776 195 Z',win:'M246 126 Q285 84 335 78 L520 78 Q590 84 624 126 Z M440 78 L440 126',sh:'M690 150 L752 156 M40 158 L110 152',hero:'assets/videos/m3.mp4'},
+{n:'M4',acc:'#e8b900',bt:'#14181d',hp:'503',z:'3.4 s',sub:'hp · 0–60 mph 3.4 s',tag:'Low roof. Wide stance.',len:'4,794 mm',wb:'2,857 mm',x0:36,x1:768,w:[190,620],r:48,
+ body:'M36 195 L36 172 Q36 156 70 151 L190 132 Q250 82 340 72 L510 72 Q600 78 650 126 L744 144 Q768 152 768 174 L768 195 Z',win:'M258 128 Q295 94 345 88 L500 88 Q560 94 600 128 Z M428 88 L428 128',sh:'M676 150 L742 156 M72 158 L130 152',hero:'assets/videos/m4.mp4'},
+{n:'M5',acc:'#d81f2b',bt:'#fff',hp:'717',z:'3.4 s',sub:'hp · 0–60 mph 3.4 s',tag:'The big saloon that keeps up.',len:'5,096 mm',wb:'2,997 mm',x0:24,x1:792,w:[180,644],r:50,
+ body:'M24 198 L24 168 Q24 150 58 145 L180 124 Q242 66 336 58 L536 58 Q640 64 690 124 L770 142 Q792 150 792 172 L792 198 Z',win:'M240 120 Q280 76 336 70 L536 70 Q606 76 646 120 Z M438 70 L438 120',sh:'M700 148 L772 154 M34 156 L110 150',hero:'assets/videos/m5.mp4'},
+{n:'XM',acc:'#e8571c',bt:'#fff',hp:'738',z:'3.7 s',sub:'hp · 0–60 mph 3.7 s',tag:'Tall, wide and loud.',len:'5,110 mm',wb:'3,105 mm',x0:40,x1:776,w:[195,625],r:54,
+ body:'M40 205 L40 150 Q40 128 76 122 L190 100 Q250 40 340 34 L560 34 Q650 40 690 100 L750 118 Q776 126 776 150 L776 205 Z',win:'M262 98 Q300 54 345 50 L550 50 Q620 56 654 98 Z M440 50 L440 98',sh:'M700 126 L768 132 M48 134 L120 128',hero:'assets/videos/xm.mp4'}
+];
+window.MODELS=MODELS;
+var cur=0,ctl=$('ctl'),eye=$('eye'),root=document.documentElement;
+function apply(i){cur=i;var m=MODELS[i];
+ root.style.setProperty('--blue',m.acc);root.style.setProperty('--bt',m.bt);
+ var t=['BMW '+m.n,m.hp+' HP','0–60 '+m.z];bt.innerHTML=t.concat(t).concat(t).join('<i>/</i>');
+ $('bignum').textContent=m.hp+' HP';$('bigsub').textContent=m.sub;$('bigmark').textContent='BMW '+m.n;
+ $('endtag').textContent=m.tag;eye.textContent='BMW '+m.n;
+ if(fv.src!==m.hero){fv.src=m.hero;fv.load()}
+ finalePlaying=false;
+ rev();
+ if(window.Car3D)window.Car3D.setModel(i);
+ [].forEach.call(ctl.querySelectorAll('[data-m]'),function(b,j){b.setAttribute('aria-pressed',j==i)});
+ render();}
+MODELS.forEach(function(m,i){var b=document.createElement('button');b.textContent=m.n;b.dataset.m=i;b.onclick=function(){stop();window.scrollTo(0,track.offsetTop);apply(i)};ctl.appendChild(b)});
+var sp=document.createElement('span');sp.className='sp';ctl.appendChild(sp);
+var raf=0,film=document.createElement('button');film.textContent='Film mode';film.setAttribute('aria-pressed','false');
+function stop(){cancelAnimationFrame(raf);raf=0;film.setAttribute('aria-pressed','false')}
+film.onclick=function(){if(raf){stop();return}
+ film.setAttribute('aria-pressed','true');ctl.classList.add('off');
+ var max=track.offsetHeight-window.innerHeight,t0=0,dur=30000;window.scrollTo(0,track.offsetTop);
+ function f(ts){if(!t0)t0=ts;var k=Math.min(1,(ts-t0)/dur);window.scrollTo(0,track.offsetTop+max*k);if(k<1)raf=requestAnimationFrame(f);else{stop();ctl.classList.remove('off')}}
+ raf=requestAnimationFrame(f)};
+var snd=document.createElement('button');snd.textContent='Sound: off';snd.setAttribute('aria-pressed','false');
+snd.onclick=function(){setSound(!soundOn);snd.textContent='Sound: '+(soundOn?'on':'off');snd.setAttribute('aria-pressed',soundOn?'true':'false')};
+var xrayBtn=document.createElement('button');xrayBtn.textContent='X-ray: off';xrayBtn.setAttribute('aria-pressed','false');
+xrayBtn.onclick=function(){var on=window.Car3D&&window.Car3D.toggleXray();xrayBtn.textContent='X-ray: '+(on?'on':'off');xrayBtn.setAttribute('aria-pressed',on?'true':'false')};
+var hide=document.createElement('button');hide.textContent='Hide controls';hide.onclick=function(){ctl.classList.add('off')};
+ctl.appendChild(xrayBtn);ctl.appendChild(snd);ctl.appendChild(film);ctl.appendChild(hide);
+window.addEventListener('wheel',function(){if(raf){stop();ctl.classList.remove('off')}},{passive:true});
+window.addEventListener('touchstart',function(){if(raf){stop();ctl.classList.remove('off')}},{passive:true});
+window.addEventListener('keydown',function(e){if(e.key==='h'||e.key==='H')ctl.classList.toggle('off')});
+window.addEventListener('resize',function(){if(window.Car3D)window.Car3D.resize()});
+// build the BMW gallery
+var gcards=$('gcards');
+MODELS.forEach(function(m,i){
+ var c=document.createElement('article');c.className='gcard';
+ c.innerHTML='<img src="assets/car-'+m.n.toLowerCase()+'.png" alt="BMW '+m.n+'"><h3>BMW '+m.n+'</h3><div class="spec">'+m.hp+' hp · 0–60 mph '+m.z+'<br>'+m.sub+'</div><span class="go">Load in 3D ↗</span>';
+ c.onclick=function(){stop();window.scrollTo(0,track.offsetTop);apply(i)};
+ gcards.appendChild(c);
+});
+apply(0);
+
+})();
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './assets/vendor/loaders/GLTFLoader.js';
+import { RoomEnvironment } from './assets/vendor/RoomEnvironment.js';
+
+const canvas = document.getElementById('scene');
+const track = document.getElementById('track');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true, powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight, false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, window.innerWidth/window.innerHeight, 0.1, 200);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.add(new THREE.HemisphereLight(0xffffff, 0xc9ced6, 1.5));
+const key = new THREE.DirectionalLight(0xffffff, 2.8); key.position.set(5,8,6); scene.add(key);
+const fill = new THREE.DirectionalLight(0xffffff, 1.4); fill.position.set(-6,4,-5); scene.add(fill);
+const rim = new THREE.DirectionalLight(0xffffff, 1.9); rim.position.set(0,5,-8); scene.add(rim);
+
+const sc = document.createElement('canvas'); sc.width=sc.height=256;
+const cx = sc.getContext('2d');
+const gr = cx.createRadialGradient(128,128,8,128,128,126);
+gr.addColorStop(0,'rgba(20,24,29,.34)'); gr.addColorStop(.55,'rgba(20,24,29,.12)'); gr.addColorStop(1,'rgba(20,24,29,0)');
+cx.fillStyle=gr; cx.fillRect(0,0,256,256);
+const shadow = new THREE.Mesh(new THREE.PlaneGeometry(6.4,2.8), new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sc),transparent:true,depthWrite:false,opacity:.9}));
+shadow.rotation.x = -Math.PI/2; shadow.position.y = 0.004; scene.add(shadow);
+
+const COLORS = [0x1c69d4,0x12936b,0xe8b900,0xd81f2b,0xe8571c];
+let car=null, wheels=[], paintMats=[], ready=false, skeleton=false, skeletonApplied=false;
+let assemblyParts=[], shellMeshes=[], edges=[], frames=0;
+
+function partGroup(n){
+  if(/Base_Material|Engine_Material|Interior|SeatBelt/i.test(n)) return 0;
+  if(/Wheel/i.test(n)) return 1;
+  if(/Paint_Material|Carbon1_Material|Coloured_Material/i.test(n)) return 2;
+  if(/Window_Material|red_glass/i.test(n)) return 3;
+  if(/Grille|Badge|Plate|Light|Calliper/i.test(n)) return 4;
+  return 2;
+}
+const OFFSETS=[[0,-1.6,0],[1.8,0,0],[0,1.7,0],[0,0.9,0],[0,0,1.3]];
+const WINDOWS=[[.10,.17],[.14,.21],[.19,.27],[.25,.33],[.30,.38]];
+
+new GLTFLoader().load('assets/bmp-model.glb', (gltf)=>{
+  car = gltf.scene; scene.add(car);
+  const box=new THREE.Box3().setFromObject(car), size=new THREE.Vector3(); box.getSize(size);
+  const s=4.7/Math.max(size.x,size.y,size.z); car.scale.setScalar(s);
+  const b2=new THREE.Box3().setFromObject(car);
+  car.position.y=-b2.min.y; car.position.x=-(b2.min.x+b2.max.x)/2; car.position.z=-(b2.min.z+b2.max.z)/2;
+  car.traverse(o=>{
+    if(/^3DWheel/i.test(o.name)) wheels.push(o);
+    if(o.isMesh&&o.material){
+      const ms=Array.isArray(o.material)?o.material:[o.material];
+      ms.forEach(m=>{ if(/Paint_Material/i.test(m.name)){ paintMats.push(m); m.color.setHex(COLORS[0]); m.roughness=.12; m.metalness=.12; } });
+      const n=ms.map(m=>m.name||'').join('|');
+      assemblyParts.push({mesh:o,group:partGroup(n),pos:o.position.clone(),mats:ms,origOpacity:ms.map(m=>m.opacity),origTransparent:ms.map(m=>m.transparent),origDepth:ms.map(m=>m.depthWrite)});
+      if(/Paint_Material|Carbon1_Material|Coloured_Material|Window_Material|red_glass/i.test(n)) shellMeshes.push(o);
+      if(/Paint_Material|Base_Material/i.test(n)){
+        const ln=new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry,24),new THREE.LineBasicMaterial({color:COLORS[0],transparent:true,opacity:.42}));
+        ln.visible=false; o.add(ln); edges.push(ln);
+      }
+    }
+  });
+  ready=true;
+  const l=document.getElementById('loading'); l.classList.add('gone'); setTimeout(()=>l.style.display='none',500);
+}, undefined, (e)=>{ const l=document.getElementById('loading'); l.textContent='3D model failed to load'; console.error('GLB load error',e); });
+
+function seg(p,a,b){ return Math.min(1,Math.max(0,(p-a)/(b-a))); }
+function ease(t){ return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2; }
+function progress(){ const max=track.offsetHeight-window.innerHeight; return Math.min(1,Math.max(0,(-track.getBoundingClientRect().top)/max)); }
+function updateAssembly(p){
+  if(!ready) return;
+  for(let i=0;i<assemblyParts.length;i++){
+    const a=assemblyParts[i],w=WINDOWS[a.group],k=ease(seg(p,w[0],w[1])),inv=1-k,o=OFFSETS[a.group];
+    a.mesh.position.set(a.pos.x+o[0]*inv,a.pos.y+o[1]*inv,a.pos.z+o[2]*inv);
+    for(let j=0;j<a.mats.length;j++){
+      const m=a.mats[j];
+      m.transparent=k<.999||a.origTransparent[j];
+      m.opacity=((skeletonApplied&&a.group===2)?.08:a.origOpacity[j])*k;
+      m.depthWrite=k>=.999?a.origDepth[j]:false;
+    }
+  }
+}
+function applySkeleton(on){
+  if(!ready||on===skeletonApplied) return;
+  skeletonApplied=on; edges.forEach(e=>e.visible=on);
+}
+function updateCamera(p){
+  const orbit=-0.65+p*Math.PI*2;
+  let r=9.4,h=2.55,a=orbit,tx=0,ty=.78,tz=0;
+  const k1=ease(seg(p,.32,.39))*(1-ease(seg(p,.45,.51)));
+  if(k1>0){ a=orbit*(1-k1)+(-.45)*k1; r=9.4-k1*5.6; h=2.55-k1*1.45; tx=k1*.55; ty=.78-k1*.06; tz=k1*2.0; }
+  const k2=ease(seg(p,.50,.57))*(1-ease(seg(p,.63,.69)));
+  if(k2>0){ a=orbit*(1-k2)+(-.62)*k2; r=9.4-k2*6.1; h=2.55-k2*2.02; tx=k2*.82; ty=.78-k2*.40; tz=k2*1.46; }
+  camera.position.set(Math.sin(a)*r,h,Math.cos(a)*r); camera.lookAt(tx,ty,tz);
+}
+function tick(t){
+  frames++; requestAnimationFrame(tick);
+  if(window.__pageRender) window.__pageRender();
+  const p=progress();
+  if(ready){
+    applySkeleton(skeleton); updateAssembly(p); updateCamera(p);
+    const spin=p*44+t*0.0026;
+    for(let i=0;i<wheels.length;i++) wheels[i].rotation.x=-spin;
+    car.rotation.z=Math.sin(t*0.0016)*0.012;
+    shadow.material.opacity=0.9*(1-ease(seg(p,.70,.78)));
+    renderer.render(scene,camera);
+  }
+}
+requestAnimationFrame(tick);
+
+window.Car3D={
+  setModel(i){ if(!ready) return; paintMats.forEach(m=>m.color.setHex(COLORS[i])); edges.forEach(e=>e.material.color.setHex(COLORS[i])); },
+  toggleXray(){ skeleton=!skeleton; return skeleton; },
+  resize(){ renderer.setSize(window.innerWidth,window.innerHeight,false); camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); },
+  debug(){ return {ready,wheels:wheels.length,paint:paintMats.length,shell:shellMeshes.length,edges:edges.length,skeleton,frames,cam:camera.position.toArray()}; }
+};
+</script>
+
+
+</body>
+</html>
