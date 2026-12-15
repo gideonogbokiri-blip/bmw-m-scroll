@@ -18,7 +18,7 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box;margin:0}
 body{background:var(--paper);color:var(--ink);font-family:"Archivo","Arial Narrow",Arial,sans-serif;font-stretch:110%}
 .track{height:820vh;position:relative}
-.stage{position:sticky;top:env(safe-area-inset-top,0px);height:100vh;overflow:hidden;
+.stage{position:sticky;top:env(safe-area-inset-top,0px);height:100vh;height:100svh;overflow:hidden;
  background:radial-gradient(circle at 50% 42%,rgba(28,105,212,.16) 0,transparent 46%),radial-gradient(circle at 82% 12%,rgba(28,105,212,.08) 0,transparent 42%),linear-gradient(180deg,#0e131c 0%,#0a0d12 62%,#07090d 100%)}
 .stage:before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.35;
  background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);
@@ -77,6 +77,41 @@ header a{color:inherit;text-decoration:none;opacity:.75}header a:hover{opacity:1
 .gcard .spec{font-size:12px;opacity:.72;margin-top:6px;line-height:1.5}
 .gcard .go{display:inline-block;margin-top:14px;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;border-bottom:1px solid currentColor;padding-bottom:3px}
 .gfoot{margin-top:4vh;font-size:12px;opacity:.55;line-height:1.6}
+/* mobile */
+@media (max-width:760px){
+ .track{height:640vh}
+ header{padding:14px 5vw;font-size:10.5px;letter-spacing:.06em}
+ header nav{display:none}
+ header .btn{padding:6px 12px;border-radius:16px}
+ header .roundel{width:22px;height:22px}
+ header .brand{gap:7px}
+ .eye{top:48px;font-size:14px}
+ .intro-logo{top:40%}
+ .intro-logo img{width:clamp(84px,28vw,150px);height:clamp(84px,28vw,150px)}
+ .intro-logo span{font-size:clamp(15px,5vw,22px)}
+ .band{bottom:19vh;height:13vh}
+ .band div{font-size:clamp(22px,7.4vw,44px)}
+ .big .mark{font-size:clamp(38px,13vw,90px)}
+ .big b{font-size:clamp(30px,9vw,54px)}
+ .big span{font-size:clamp(12px,3.6vw,16px);padding:0 6vw}
+ .hint{bottom:13vh;font-size:11px}
+ .legal{left:5vw;right:5vw;max-width:none;text-align:center;font-size:9.5px;bottom:.8vh}
+ .ctl{bottom:calc(2vh + 14px);gap:6px}
+ .ctl button{font-size:11.5px;padding:7px 11px}
+ .finalecontent h2{font-size:clamp(26px,8vw,44px)}
+ .finalecontent p{font-size:clamp(12px,3.4vw,15px)}
+ .gallery{padding:7vh 5vw 6vh}
+ .gallery h2{font-size:clamp(26px,8vw,40px)}
+ .gcards{grid-template-columns:1fr;gap:12px;margin-top:4vh}
+ .gcard img{height:120px}
+}
+@media (max-height:520px) and (orientation:landscape){
+ header{padding:10px 4vw}
+ .eye{display:none}
+ .intro-logo img{width:90px;height:90px}
+ .band{bottom:22vh;height:16vh}
+ .hint{display:none}
+}
 </style>
 </head>
 <body>
@@ -355,6 +390,9 @@ function updateCamera(p){
   if(k1>0){ a=orbit*(1-k1)+(-.45)*k1; r=9.4-k1*5.6; h=2.55-k1*1.45; tx=k1*.55; ty=.78-k1*.06; tz=k1*2.0; }
   const k2=ease(seg(p,.50,.57))*(1-ease(seg(p,.63,.69)));
   if(k2>0){ a=orbit*(1-k2)+(-.62)*k2; r=9.4-k2*6.1; h=2.55-k2*2.02; tx=k2*.82; ty=.78-k2*.40; tz=k2*1.46; }
+  // on narrow portrait screens pull the camera back so the whole car fits
+  const asp=camera.aspect||1, fit=asp<1?Math.min(1.9,1/asp*0.85):1;
+  r*=fit;
   camera.position.set(Math.sin(a)*r,h,Math.cos(a)*r); camera.lookAt(tx,ty,tz);
 }
 function tick(t){
