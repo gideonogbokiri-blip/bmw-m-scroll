@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>BMW M – Drive mode</title>
+<meta name="claude:search" content="An arcade drive mode for the BMW M scroll experience: keyboard or touch to drive the 3D BMW around a dark test ground, wheels spinning, engine sound generated with Web Audio, colour presets for the five M cars, chase camera.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+@font-face{font-family:'Archivo';font-style:normal;font-weight:100 900;font-stretch:62% 125%;font-display:swap;src:url('assets/fonts/archivo-latin.woff2') format('woff2')}
+:root{--bg:#0a0d12;--ink:#eef1f5;--blue:#1c69d4;--panel:rgba(12,16,22,.66)}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:"Archivo","Arial Narrow",Arial,sans-serif}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.bar{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top,0px)) 4vw 12px;pointer-events:none}
+.bar a,.bar button,.bar .chip{pointer-events:auto}
+.bar a{color:inherit;text-decoration:none;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.8}
+.bar a:hover{opacity:1}
+.bar .title{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.55;margin-right:auto}
+.bar button{font:600 12px "Archivo",sans-serif;padding:7px 12px;border:1.5px solid rgba(255,255,255,.35);background:var(--panel);color:var(--ink);border-radius:20px;cursor:pointer}
+.bar button[aria-pressed="true"]{background:var(--blue);border-color:var(--blue)}
+.bar .chips{display:flex;gap:6px}
+.bar .chip{width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,.5);cursor:pointer;padding:0}
+.bar .chip[aria-pressed="true"]{border-color:#fff;transform:scale(1.12)}
+.hud{position:fixed;left:4vw;bottom:calc(112px + env(safe-area-inset-bottom,0px));z-index:9;pointer-events:none;display:flex;align-items:flex-end;gap:8px}
+.hud b{font-size:clamp(48px,9vw,92px);font-weight:900;font-stretch:125%;line-height:.85;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.hud span{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;opacity:.6;padding-bottom:6px}
+.touch{position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:10;display:flex;justify-content:space-between;padding:0 4vw;pointer-events:none}
+.touch .grp{display:flex;gap:10px;pointer-events:auto}
+.touch button{width:64px;height:64px;border-radius:50%;border:1.5px solid rgba(255,255,255,.35);background:var(--panel);color:var(--ink);font-size:22px;font-weight:800;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none;backdrop-filter:blur(6px)}
+.touch button:active,.touch button.on{background:var(--blue);border-color:var(--blue)}
+.tip{position:fixed;right:4vw;bottom:calc(112px + env(safe-area-inset-bottom,0px));z-index:9;font-size:11px;opacity:.5;text-align:right;line-height:1.6;pointer-events:none}
+#loading{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;pointer-events:none;transition:opacity .5s}
+#loading.gone{opacity:0}
+@media (max-width:760px){
+ .bar{padding-left:4vw;padding-right:4vw}
+ .bar .title{display:none}
+ .chips{display:none}
+ .touch button{width:58px;height:58px;font-size:20px}
+ .tip{display:none}
+}
+</style>
+<script type="importmap">
+{"imports":{"three":"./assets/vendor/three.module.js"}}
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="loading">Loading drive…</div>
+<div class="bar">
+  <a href="index.html">← BMW M</a>
+  <span class="title">Drive mode</span>
+  <div class="chips" id="chips"></div>
+  <button id="sound" aria-pressed="false">Sound: off</button>
+  <button id="reset">Reset</button>
+</div>
+<div class="hud"><b id="speed">0</b><span>km/h</span></div>
+<div class="tip">Drive: WASD or arrows<br>R: reset · Space: brake</div>
+<div class="touch">
+  <div class="grp">
+    <button data-k="left" aria-label="Steer left">◀</button>
+    <button data-k="right" aria-label="Steer right">▶</button>
+  </div>
+  <div class="grp">
+    <button data-k="down" aria-label="Brake">▼</button>
+    <button data-k="up" aria-label="Accelerate">▲</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './assets/vendor/loaders/GLTFLoader.js';
+import { RoomEnvironment } from './assets/vendor/RoomEnvironment.js';
+
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:false, powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight, false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0d12);
+scene.fog = new THREE.Fog(0x0a0d12, 28, 120);
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth/window.innerHeight, 0.1, 400);
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x11151c, 1.1));
+const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(6,12,4); scene.add(key);
+const rim = new THREE.DirectionalLight(0x4d8dff, 1.4); rim.position.set(-8,6,-10); scene.add(rim);
+
+// ground + grid
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(600,600), new THREE.MeshStandardMaterial({color:0x0d1117, roughness:.92, metalness:.1}));
+ground.rotation.x = -Math.PI/2; scene.add(ground);
+const grid = new THREE.GridHelper(600, 120, 0x1c2432, 0x121822);
+grid.position.y = 0.002; scene.add(grid);
+// ring track marking
+const ring = new THREE.Mesh(new THREE.RingGeometry(27.4, 27.9, 128), new THREE.MeshBasicMaterial({color:0x1c69d4, transparent:true, opacity:.55, side:THREE.DoubleSide}));
+ring.rotation.x = -Math.PI/2; ring.position.y = 0.004; scene.add(ring);
+// cones around the ring
+const coneGeo = new THREE.ConeGeometry(.28,.8,10);
+const coneMat = new THREE.MeshStandardMaterial({color:0xe8571c, roughness:.6});
+for(let i=0;i<36;i++){
+  const a = i/36*Math.PI*2, cone = new THREE.Mesh(coneGeo, coneMat);
+  cone.position.set(Math.sin(a)*28, .4, Math.cos(a)*28); scene.add(cone);
+}
+
+// soft shadow blob
+const sc = document.createElement('canvas'); sc.width=sc.height=256;
+const cx = sc.getContext('2d'); const gr = cx.createRadialGradient(128,128,10,128,128,124);
+gr.addColorStop(0,'rgba(0,0,0,.5)'); gr.addColorStop(.6,'rgba(0,0,0,.2)'); gr.addColorStop(1,'rgba(0,0,0,0)');
+cx.fillStyle=gr; cx.fillRect(0,0,256,256);
+const blob = new THREE.Mesh(new THREE.PlaneGeometry(6.2,3), new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sc), transparent:true, depthWrite:false}));
+blob.rotation.x = -Math.PI/2; blob.position.y = .01; scene.add(blob);
+
+const COLORS = [0x1c69d4,0x12936b,0xe8b900,0xd81f2b,0xe8571c];
+const NAMES = ['M2','M3','M4','M5','XM'];
+let car = null, wheels = [], paintMats = [], ready = false;
+const carGroup = new THREE.Group(); scene.add(carGroup);
+
+new GLTFLoader().load('assets/bmp-model.glb', (gltf)=>{
+  const model = gltf.scene;
+  const box = new THREE.Box3().setFromObject(model), size = new THREE.Vector3(); box.getSize(size);
+  const s = 4.7/Math.max(size.x,size.y,size.z); model.scale.setScalar(s);
+  const b2 = new THREE.Box3().setFromObject(model);
+  model.position.y = -b2.min.y; model.position.x = -(b2.min.x+b2.max.x)/2; model.position.z = -(b2.min.z+b2.max.z)/2;
+  model.traverse(o=>{
+    if(/^3DWheel/i.test(o.name)) wheels.push(o);
+    if(o.isMesh && o.material){
+      const ms = Array.isArray(o.material)?o.material:[o.material];
+      ms.forEach(m=>{ if(/Paint_Material/i.test(m.name)){ paintMats.push(m); m.color.setHex(COLORS[0]); m.roughness=.12; m.metalness=.12; } });
+    }
+  });
+  carGroup.add(model); car = model; ready = true;
+  const l = document.getElementById('loading'); l.classList.add('gone'); setTimeout(()=>l.style.display='none', 500);
+}, undefined, e=>{ document.getElementById('loading').textContent = '3D model failed to load'; console.error(e); });
+
+// --- input ---
+const keys = { up:false, down:false, left:false, right:false };
+const KEYMAP = { ArrowUp:'up', KeyW:'up', ArrowDown:'down', KeyS:'down', ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right', Space:'down' };
+window.addEventListener('keydown', e=>{ if(KEYMAP[e.code]){ keys[KEYMAP[e.code]] = true; e.preventDefault(); } if(e.code==='KeyR') reset(); });
+window.addEventListener('keyup', e=>{ if(KEYMAP[e.code]){ keys[KEYMAP[e.code]] = false; e.preventDefault(); } });
+window.addEventListener('blur', ()=>{ keys.up = keys.down = keys.left = keys.right = false; });
+document.querySelectorAll('.touch button').forEach(b=>{
+  const k = b.dataset.k;
+  const on = e=>{ e.preventDefault(); keys[k] = true; b.classList.add('on'); if(b.setPointerCapture) b.setPointerCapture(e.pointerId); };
+  const off = e=>{ e.preventDefault(); keys[k] = false; b.classList.remove('on'); };
+  b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off);
+  b.addEventListener('pointercancel', off);
+});
+
+// --- engine sound (Web Audio, no files) ---
+let AC = null, master = null, engGain = null, oscs = [], soundOn = false;
+function initAudio(){
+  if(AC) return;
+  AC = new (window.AudioContext||window.webkitAudioContext)();
+  master = AC.createGain(); master.gain.value = 0; master.connect(AC.destination);
+  engGain = AC.createGain(); engGain.gain.value = .05;
+  const lp = AC.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=520;
+  engGain.connect(lp); lp.connect(master);
+  [42,63,84].forEach((f,i)=>{ const o = AC.createOscillator(); o.type = i===1?'sawtooth':'square'; o.frequency.value = f;
+    const g = AC.createGain(); g.gain.value = i===2?.2:.5; o.connect(g); g.connect(engGain); o.start(); oscs.push(o); });
+}
+function setSound(on){
+  initAudio(); if(AC.state==='suspended') AC.resume();
+  soundOn = on; master.gain.setTargetAtTime(on?.4:0, AC.currentTime, .15);
+  const b = document.getElementById('sound'); b.textContent = 'Sound: '+(on?'on':'off'); b.setAttribute('aria-pressed', on?'true':'false');
+}
+document.getElementById('sound').onclick = ()=> setSound(!soundOn);
+
+// --- driving ---
+let speed = 0, heading = 0, steerSmooth = 0, lastDt = 0, speedHist = [];
+const MAX_FWD = 30, MAX_REV = -9;
+function reset(){ speed = 0; heading = 0; steerSmooth = 0; carGroup.position.set(0,0,0); carGroup.rotation.set(0,0,0); camera.position.set(0,6,14); }
+document.getElementById('reset').onclick = reset;
+
+const chips = document.getElementById('chips');
+NAMES.forEach((n,i)=>{
+  const b = document.createElement('button'); b.className='chip'; b.dataset.i=i; b.setAttribute('aria-label', n);
+  b.style.background = '#'+COLORS[i].toString(16).padStart(6,'0');
+  b.setAttribute('aria-pressed', i===0?'true':'false');
+  b.onclick = ()=>{ paintMats.forEach(m=>m.color.setHex(COLORS[i])); [].forEach.call(chips.children,c=>c.setAttribute('aria-pressed', c===b?'true':'false')); };
+  chips.appendChild(b);
+});
+
+const clock = new THREE.Clock();
+const speedEl = document.getElementById('speed');
+let frames = 0;
+
+function tick(){
+  requestAnimationFrame(tick);
+  frames++;
+  const dt = Math.min(clock.getDelta(), .05);
+  lastDt = dt;
+  if(ready){
+    // steering
+    const steerInput = (keys.left?1:0) - (keys.right?1:0);
+    steerSmooth += (steerInput - steerSmooth) * Math.min(1, dt*8);
+    // throttle / brake
+    if(keys.up) speed += 16*dt;
+    if(keys.down) speed -= (speed>0 ? 34 : 12)*dt;
+    speed -= speed * 0.55 * dt;                       // drag
+    speed = Math.max(MAX_REV, Math.min(MAX_FWD, speed));
+    if(Math.abs(speed) < .02 && !keys.up && !keys.down) speed = 0;
+    speedHist.push(Math.round(speed*100)/100); if(speedHist.length>12) speedHist.shift();
+    // heading depends on speed
+    heading += steerSmooth * Math.min(1, Math.abs(speed)/7) * 1.5 * dt * (speed<0?-1:1);
+    // move
+    carGroup.position.x += Math.sin(heading) * speed * dt;
+    carGroup.position.z += Math.cos(heading) * speed * dt;
+    carGroup.rotation.y = heading;
+    // body lean
+    carGroup.rotation.z = -steerSmooth * Math.min(1, Math.abs(speed)/MAX_FWD) * .04;
+    // wheels
+    for(let i=0;i<wheels.length;i++) wheels[i].rotation.x -= speed * dt * 1.6;
+    // shadow follows
+    blob.position.x = carGroup.position.x; blob.position.z = carGroup.position.z; blob.rotation.z = -heading;
+    // chase camera
+    const back = new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading)).multiplyScalar(-11.5);
+    const want = new THREE.Vector3(carGroup.position.x + back.x, 4.6, carGroup.position.z + back.z);
+    camera.position.lerp(want, Math.min(1, dt*3.2));
+    camera.lookAt(carGroup.position.x, 1.1, carGroup.position.z);
+    // hud
+    speedEl.textContent = Math.round(Math.abs(speed) * 4.2);
+    if(soundOn && AC){
+      const now = AC.currentTime, v = Math.abs(speed)/MAX_FWD;
+      oscs[0].frequency.setTargetAtTime(40 + v*55, now, .08);
+      oscs[1].frequency.setTargetAtTime(60 + v*82, now, .08);
+      oscs[2].frequency.setTargetAtTime(80 + v*110, now, .08);
+      engGain.gain.setTargetAtTime(.04 + v*.16, now, .1);
+    }
+  }
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(tick);
+
+window.addEventListener('resize', ()=>{
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  camera.aspect = window.innerWidth/window.innerHeight; camera.updateProjectionMatrix();
+});
+
+window.Drive = {
+  debug(){ return { ready, wheels:wheels.length, paint:paintMats.length, speed, heading, pos:carGroup.position.toArray(), frames, dt:lastDt, hist:speedHist.slice(), keys:{up:keys.up,down:keys.down,left:keys.left,right:keys.right} }; },
+  keys, reset
+};
+</script>
+</body>
+</html>
