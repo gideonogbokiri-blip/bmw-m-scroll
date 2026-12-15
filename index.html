@@ -45,8 +45,7 @@ header a{color:inherit;text-decoration:none;opacity:.75}header a:hover{opacity:1
 .finalevideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55;filter:saturate(.8) brightness(.62)}
 .finale .veil{position:absolute;inset:0;background:linear-gradient(rgba(10,12,15,.45),rgba(10,12,15,.75))}
 .finalecontent{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;color:#fff;padding:0 6vw}
-.finalecontent .logo{width:clamp(90px,14vw,180px);height:clamp(90px,14vw,180px);margin-bottom:3vh;filter:drop-shadow(0 12px 34px rgba(0,0,0,.6));will-change:transform}
-.finalecontent .logo img{width:100%;height:100%;display:block;border-radius:50%;object-fit:cover}
+
 .finalecontent h2{font-size:clamp(30px,6vw,78px);font-weight:900;font-stretch:125%;line-height:.95;max-width:16ch}
 .finalecontent p{margin-top:2.4vh;font-size:clamp(13px,1.8vw,19px);max-width:44ch;line-height:1.45;font-weight:500;opacity:.85}
 .hint{position:absolute;left:5vw;bottom:9vh;font-size:13px;font-weight:600;z-index:4}
@@ -100,7 +99,7 @@ header a{color:inherit;text-decoration:none;opacity:.75}header a:hover{opacity:1
   <div class="finale" id="finale">
     <video class="finalevideo" id="finalevideo" muted loop playsinline preload="none"></video>
     <div class="veil"></div>
-    <div class="finalecontent"><div class="logo" id="flogo"><img src="assets/bmw-roundel.png" alt="BMW logo"></div><h2 id="endtag"></h2><p>Reserve a drive and feel how it turns in.</p></div>
+    <div class="finalecontent"><h2 id="endtag"></h2><p>Reserve a drive and feel how it turns in.</p></div>
   </div>
   <div class="hint" id="hint">Scroll to rotate</div>
   <div class="ctl" id="ctl"></div>
@@ -196,8 +195,7 @@ function render(){
   legal.className='legal'+(fin>.3?' dk':'');
   var dark=fin>.45;
   $('header').classList.toggle('dk',dark);eye.classList.toggle('dk',dark);
-  var fl=$('flogo'),fp=seg(p,.90,1),wob=Math.sin(Date.now()/850)*5;
-  if(fl)fl.style.transform='translateY('+(34-fp*74+wob)+'vh) rotate('+(fp*210+wob*3)+'deg) scale('+(.55+fp*.8)+')';
+
 }
 window.__pageRender=render;
 var tick=false;
