@@ -98,7 +98,13 @@ const CARS = [
 ];
 
 const canvas = document.getElementById('scene');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:false, powerPreference:'high-performance' });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:false, powerPreference:'high-performance' });
+} catch(e) {
+  document.getElementById('loading').textContent = 'WebGL is not available in this browser';
+  throw e;
+}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -159,9 +165,13 @@ function loadCar(i){
   const token = ++loadId;
   const el = document.getElementById('loading');
   el.textContent = 'Loading '+CARS[i].name+'…'; el.classList.remove('gone'); el.style.display = 'flex';
+  el.style.pointerEvents = 'none'; el.onclick = null;
   disposeModel(); wheels = []; wheelRig = []; paintMats = []; flipState.flipped = false; holder.rotation.set(0,0,0);
   loader.load(CARS[i].file, gltf=>{
-    if(token !== loadId) return;                    // a newer load superseded this one
+    if(token !== loadId){                            // a newer load superseded this one
+      gltf.scene.traverse(o=>{ if(o.geometry) o.geometry.dispose(); });
+      return;
+    }
     model = gltf.scene;
     holder.add(model);
     const box = new THREE.Box3().setFromObject(model), size = new THREE.Vector3(); box.getSize(size);
@@ -182,9 +192,15 @@ function loadCar(i){
     buildWheelRig();
     ready = true;
     el.classList.add('gone'); setTimeout(()=>{ el.style.display='none'; }, 400);
-  }, undefined, e=>{
+  }, ev=>{
     if(token !== loadId) return;
-    document.getElementById('loading').textContent = CARS[i].name+' failed to load';
+    const pct = ev.total ? Math.round(ev.loaded/ev.total*100) : null;
+    el.textContent = 'Loading '+CARS[i].name+(pct!==null?' '+pct+'%':'…');
+  }, e=>{
+    if(token !== loadId) return;
+    el.textContent = CARS[i].name+' failed to load – click to retry';
+    el.style.pointerEvents = 'auto';
+    el.onclick = ()=>{ el.style.pointerEvents = 'none'; el.onclick = null; loadCar(i); };
     console.error('GLB load error', CARS[i].file, e);
   });
 }
@@ -406,7 +422,8 @@ window.addEventListener('resize', ()=>{
 });
 
 window.Drive = {
-  debug(){ return { ready, car:CARS[currentCar].name, wheels:wheelRig.length, wheelNames:wheelRig.map(w=>(w.node.parent?w.node.parent.name.slice(0,26)+'>':'')+w.node.name.slice(0,30)), paint:paintMats.length, speed, heading,
+  debug(){ return { ready, car:CARS[currentCar].name, wheels:wheelRig.length, wheelNames:wheelRig.map(w=>(w.node.parent?w.node.parent.name.slice(0,26)+'>':'')+w.node.name.slice(0,30)),
+    holder:holder.position.toArray().concat(holder.scale.toArray().slice(0,1)), paint:paintMats.length, speed, heading,
     vel:vel.toArray(), pos:carGroup.position.toArray(), frames, dt:lastDt, lap:running?performance.now()-lapStart:0, best, laps:lapCount, drift:Math.floor(driftPts), driftTotal,
     keys:{up:keys.up,down:keys.down,left:keys.left,right:keys.right} }; },
   keys, reset, loadCar, car:carGroup, step:dt=>{ if(ready) simulate(dt); }
