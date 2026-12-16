@@ -108,7 +108,7 @@ try {
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
+renderer.toneMappingExposure = 1.45;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
@@ -118,14 +118,15 @@ const camera = new THREE.PerspectiveCamera(55, window.innerWidth/window.innerHei
 
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.add(new THREE.HemisphereLight(0xffffff, 0x11151c, 1.1));
-const keyLight = new THREE.DirectionalLight(0xffffff, 2.4); keyLight.position.set(6,12,4); scene.add(keyLight);
-const rimLight = new THREE.DirectionalLight(0x4d8dff, 1.4); rimLight.position.set(-8,6,-10); scene.add(rimLight);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x1a2230, 2.2));
+const keyLight = new THREE.DirectionalLight(0xffffff, 3.6); keyLight.position.set(6,12,4); scene.add(keyLight);
+const rimLight = new THREE.DirectionalLight(0x4d8dff, 2.2); rimLight.position.set(-8,6,-10); scene.add(rimLight);
+const frontLight = new THREE.DirectionalLight(0xffffff, 1.6); frontLight.position.set(0,4,12); scene.add(frontLight);
 
 // ground + grid + ring + cones + start line
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(600,600), new THREE.MeshStandardMaterial({color:0x0d1117, roughness:.92, metalness:.1}));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(600,600), new THREE.MeshStandardMaterial({color:0x151b25, roughness:.9, metalness:.1}));
 ground.rotation.x = -Math.PI/2; scene.add(ground);
-const grid = new THREE.GridHelper(600, 120, 0x1c2432, 0x121822); grid.position.y = 0.002; scene.add(grid);
+const grid = new THREE.GridHelper(600, 120, 0x2c3a52, 0x1b2330); grid.position.y = 0.002; scene.add(grid);
 const RING = 28;
 const ring = new THREE.Mesh(new THREE.RingGeometry(RING-.5, RING+.5, 160), new THREE.MeshBasicMaterial({color:0x1c69d4, transparent:true, opacity:.5, side:THREE.DoubleSide}));
 ring.rotation.x = -Math.PI/2; ring.position.y = 0.004; scene.add(ring);
@@ -426,10 +427,26 @@ window.Drive = {
     holder:holder.position.toArray().concat(holder.scale.toArray().slice(0,1)), paint:paintMats.length, speed, heading,
     vel:vel.toArray(), pos:carGroup.position.toArray(), frames, dt:lastDt, lap:running?performance.now()-lapStart:0, best, laps:lapCount, drift:Math.floor(driftPts), driftTotal,
     keys:{up:keys.up,down:keys.down,left:keys.left,right:keys.right} }; },
-  keys, reset, loadCar, car:carGroup, step:dt=>{ if(ready) simulate(dt); }
+  keys, reset, loadCar, car:carGroup, step:dt=>{ if(ready) simulate(dt); },
+  render(){ renderer.render(scene, camera); },
+  look(exposure, camPos, target){
+    if(exposure != null) renderer.toneMappingExposure = exposure;
+    if(camPos){ camera.position.set(camPos[0], camPos[1], camPos[2]); }
+    if(target){ camera.lookAt(target[0], target[1], target[2]); }
+    return { cam:camera.position.toArray(), exposure:renderer.toneMappingExposure };
+  },
+  snap(w, h, q){
+    renderer.render(scene, camera);
+    const c = document.createElement('canvas'); c.width = w || 640; c.height = h || 480;
+    c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', q || .7);
+  }
 };
 reset();
-loadCar(0);
+// phones start with the smallest model so the first load is quick
+const startCar = window.matchMedia('(max-width:760px)').matches ? 1 : 0;
+garage.value = startCar;
+loadCar(startCar);
 </script>
 </body>
 </html>
