@@ -167,7 +167,8 @@ function loadCar(i){
   const el = document.getElementById('loading');
   el.textContent = 'Loading '+CARS[i].name+'…'; el.classList.remove('gone'); el.style.display = 'flex';
   el.style.pointerEvents = 'none'; el.onclick = null;
-  disposeModel(); wheels = []; wheelRig = []; paintMats = []; flipState.flipped = false; holder.rotation.set(0,0,0);
+  disposeModel(); wheels = []; wheelRig = []; paintMats = []; flipState.flipped = false;
+  holder.rotation.set(0,0,0); holder.position.set(0,0,0);
   loader.load(CARS[i].file, gltf=>{
     if(token !== loadId){                            // a newer load superseded this one
       gltf.scene.traverse(o=>{ if(o.geometry) o.geometry.dispose(); });
@@ -175,14 +176,27 @@ function loadCar(i){
     }
     model = gltf.scene;
     holder.add(model);
-    const box = new THREE.Box3().setFromObject(model), size = new THREE.Vector3(); box.getSize(size);
+    // measure in holder-local space so the car's heading/position never skews the result
+    const localBox = (obj)=>{
+      const box = new THREE.Box3();
+      const inv = new THREE.Matrix4().copy(holder.matrixWorld).invert();
+      obj.updateWorldMatrix(true, true);
+      obj.traverse(o=>{
+        if(!o.isMesh || !o.geometry) return;
+        if(!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        const bb = o.geometry.boundingBox.clone();
+        bb.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+        box.union(bb);
+      });
+      return box;
+    };
+    const box = localBox(model), size = new THREE.Vector3(); box.getSize(size);
     const longest = Math.max(size.x, size.z) || 1;
     model.scale.setScalar(4.7/longest);
-    const b2 = new THREE.Box3().setFromObject(model), s2 = new THREE.Vector3(); b2.getSize(s2);
+    const b2 = localBox(model), s2 = new THREE.Vector3(); b2.getSize(s2);
     // centre the model in its own space first (wheels on the ground)…
     model.position.set(-(b2.min.x+b2.max.x)/2, -b2.min.y, -(b2.min.z+b2.max.z)/2);
     // …then orient it so its length runs along Z; rotating a centred model keeps it centred
-    holder.position.set(0,0,0);
     if(s2.x > s2.z) holder.rotation.y = Math.PI/2;
     model.traverse(o=>{
       if(o.isMesh && o.material){
