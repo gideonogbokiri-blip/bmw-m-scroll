@@ -46,6 +46,7 @@ body.boost #scene{filter:saturate(1.25) brightness(1.08)}
 .scores li{display:flex;justify-content:space-between;gap:8px;opacity:.9}
 .scores li em{font-style:normal;opacity:.6;font-size:10.5px}
 .scores li b{font-weight:800}
+.scores input{margin-top:10px;width:100%;font:600 12px "Archivo",sans-serif;padding:7px 10px;border:1.5px solid rgba(255,255,255,.25);border-radius:6px;background:rgba(0,0,0,.3);color:var(--ink)}
 .touch{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:10;display:flex;justify-content:space-between;padding:0 4vw;pointer-events:none}
 .touch .grp{display:flex;gap:10px;pointer-events:auto}
 .touch button{width:60px;height:60px;border-radius:50%;border:1.5px solid rgba(255,255,255,.35);background:var(--panel);color:var(--ink);font-size:20px;font-weight:800;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none;backdrop-filter:blur(6px)}
@@ -88,7 +89,7 @@ body.boost #scene{filter:saturate(1.25) brightness(1.08)}
   <button id="reset">Reset</button>
 </div>
 <div class="laps"><span>LAP</span><b id="lap">0:00.000</b><span>BEST</span><b id="best">--:--.---</b><span>LAPS</span><b id="laps">0</b></div>
-<div class="scores" id="scores"><h4>Best laps · this device</h4><ol id="scoreList"></ol></div>
+<div class="scores" id="scores"><h4>Best laps · this device</h4><ol id="scoreList"></ol><h4 style="margin-top:12px">Worldwide</h4><ol id="onlineList"><li>Open to load…</li></ol><input id="driverName" placeholder="Your name" maxlength="18" aria-label="Your name"></div>
 <div class="drift" id="drift"><b id="driftPts">0</b><span>Drift ×<i id="driftMult">1</i></span></div>
 <div class="count" id="count">3</div>
 <div class="flash" id="flash"></div>
@@ -442,7 +443,35 @@ document.getElementById('scoresBtn').onclick = ()=>{
   panel.classList.toggle('on');
   document.getElementById('scoresBtn').setAttribute('aria-pressed', panel.classList.contains('on')?'true':'false');
   renderScores();
+  if(panel.classList.contains('on')) refreshOnline();
 };
+
+// ===== online leaderboard (Neon-backed API, falls back silently) =====
+function driverName(){ try{ return localStorage.getItem('bmw-m-driver') || 'Driver'; }catch(e){ return 'Driver'; } }
+const nameInput = document.getElementById('driverName');
+nameInput.value = driverName();
+nameInput.oninput = ()=>{ try{ localStorage.setItem('bmw-m-driver', nameInput.value.slice(0,18)); }catch(e){} };
+async function refreshOnline(){
+  const ol = document.getElementById('onlineList');
+  try{
+    const r = await fetch('api/scores', {headers:{'Accept':'application/json'}});
+    if(!r.ok) throw new Error('offline');
+    const j = await r.json();
+    ol.innerHTML = '';
+    (j.scores||[]).forEach(s=>{
+      const li = document.createElement('li');
+      li.innerHTML = '<span><b>'+fmt(s.time_ms)+'</b> <em>'+s.name+' · '+s.car+'</em></span>';
+      ol.appendChild(li);
+    });
+    if(!ol.children.length){ const li = document.createElement('li'); li.textContent = 'No online laps yet – set one.'; ol.appendChild(li); }
+  }catch(e){ ol.innerHTML = '<li>Online leaderboard unavailable here.</li>'; }
+}
+async function postOnline(entry){
+  try{
+    const r = await fetch('api/scores', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(entry)});
+    if(r.ok) refreshOnline();
+  }catch(e){}
+}
 
 // ===== racing line ghost =====
 function setBestLine(points){
@@ -524,6 +553,7 @@ function simulate(dt){
         if(t < best){ best = t; document.getElementById('best').textContent = fmt(best); flash('New best · '+fmt(t)); bestPaths[currentCar] = lapPath.slice(); setBestLine(lapPath); }
         else flash('Lap '+fmt(t));
         const list = readScores(); list.push({car:CARS[currentCar].name, time:t, ts:Date.now()}); writeScores(list); renderScores();
+        postOnline({name:driverName(), car:CARS[currentCar].name, mode:mode, time_ms:Math.round(t), drift:Math.floor(driftTotal)});
       } else flash('Lap invalid · cut the course');
       roadAcc = 0; lapStart = now; lapValid = true; lapPath = [];
     } else if(roadAcc < -SAMP){ roadAcc = 0; lapStart = now; lapValid = true; }
