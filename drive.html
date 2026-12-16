@@ -179,11 +179,11 @@ function loadCar(i){
     const longest = Math.max(size.x, size.z) || 1;
     model.scale.setScalar(4.7/longest);
     const b2 = new THREE.Box3().setFromObject(model), s2 = new THREE.Vector3(); b2.getSize(s2);
+    // centre the model in its own space first (wheels on the ground)…
+    model.position.set(-(b2.min.x+b2.max.x)/2, -b2.min.y, -(b2.min.z+b2.max.z)/2);
+    // …then orient it so its length runs along Z; rotating a centred model keeps it centred
+    holder.position.set(0,0,0);
     if(s2.x > s2.z) holder.rotation.y = Math.PI/2;
-    const b3 = new THREE.Box3().setFromObject(holder);
-    holder.position.y = -b3.min.y;
-    holder.position.x = -(b3.min.x+b3.max.x)/2;
-    holder.position.z = -(b3.min.z+b3.max.z)/2;
     model.traverse(o=>{
       if(o.isMesh && o.material){
         const ms = Array.isArray(o.material)?o.material:[o.material];
